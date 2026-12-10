@@ -1,9 +1,7 @@
-from src.models.simplenet import SimpleNet
 from src.models.timm import TIMMModel
-from src.models.smp import SMPModel
 
+# Refactoring: TIMM supplies DenseNet201; the simple and segmentation
+# model wrappers are not part of the supported image pipeline.
 __all__ = [
-    "SimpleNet",
     "TIMMModel",
-    "SMPModel",
 ]

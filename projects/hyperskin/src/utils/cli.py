@@ -116,10 +116,8 @@ class WandbSaveConfigCallback(SaveConfigCallback):
             run_name += "fastgan_"
             tags.append("fastgan")
 
-        if hasattr(self.config, "model") and self.config.model is not None and \
-                "class_path" in self.config.model and "vae" in self.config.model["class_path"].lower():
-            run_name += "VAE_"
-            tags.append("VAE")
+        # Refactoring: VAE run tagging is removed because VAE is no longer
+        # a supported model. FastGAN and CycleGAN are the supported generators.
 
         # Handle model-related tags
         if hasattr(self.config.model, "init_args"):

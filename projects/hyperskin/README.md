@@ -15,6 +15,40 @@ offered in the second semester of 2025, at Unicamp, under the supervision of Pro
 # Abstract / Project Description
 Hyperspectral Imaging (HSI) combines imaging and spectroscopy to create unique spectral fingerprints for materials, making it a powerful tool for tumor detection in medicine. However, the scarcity of publicly available hyperspectral tumor datasets often causes melanoma classification models to overfit or struggle with underrepresented classes. This project aims to address this data gap by constructing a generative AI model capable of synthesizing realistic hyperspectral dermoscopy images. Utilizing a dataset of 330 histopathologically validated images with 16 spectral bands ranging from 465 nm to 630 nm, we investigated the impact of synthetic augmentation on melanoma classifier performance. We trained and evaluated diverse generative architectures, including unconditional models like SHSGAN, FastGAN, and VAE, as well as RGB-conditioned models such as CycleGAN and SPADE FastGAN which leverage RGB images for enhanced spatial detail.
 
+<!-- Refactoring: the supported codebase now provides FastGAN, CycleGAN, and DenseNet201 only.
+     Historical paragraphs above describe completed experiments and are not an unsupported CLI scope. -->
+## Supported Code Flow
+
+```mermaid
+flowchart TD
+    A[src/main.py] --> B[CustomLightningCLI]
+    B --> C[Load default, data, and model YAML]
+    C --> D{Model family}
+
+    D -->|FastGAN| E[HSIDermoscopyDataModule]
+    E --> F[Load 16-channel cropped HSI data]
+    F --> G[Apply splits and transformations]
+    G --> H[FastGANModule]
+    H --> I[Generate hyperspectral cubes]
+
+    D -->|CycleGAN| J[JointRGBHSIDataModule]
+    J --> K[Load paired RGB and HSI data]
+    K --> L[CycleGANModule]
+    L --> M[Translate RGB to HSI and HSI to RGB]
+
+    D -->|DenseNet201| N[HSIDermoscopyDataModule]
+    N --> O[Load real or synthetic HSI data]
+    O --> P[TIMM DenseNet201]
+    P --> Q[Melanoma versus nevus logits]
+
+    I --> R[Generation metrics and checkpoints]
+    M --> R
+    Q --> S[Classification metrics and checkpoints]
+    R --> T[Export synthetic HSI samples]
+    T --> U[Optional real/synthetic classifier training]
+    U --> N
+```
+
 To assess utility, these synthetic lesions were integrated into the training of DenseNet201 and EfficientNet-b6 classifiers. The inclusion of synthetic data consistently improved performance compared to a baseline trained solely on real data, increasing the validation F1-score from 0.8852 to 0.9000 and specificity from 0.6429 to 0.7143. Contrary to expectations, models conditioned on RGB images did not outperform unconditional ones, indicating that spectral fidelity is more critical for classification than RGB guidance. While synthetic data successfully mitigated class imbalance and improved validation metrics, the study concludes that challenges remain regarding generalization to independent test sets.
 
 # Main Goal

@@ -5,10 +5,43 @@
 
 ## Introduction
 The Hyperskin project provides a complete, modular, and reproducible pipeline for generating and classifying hyperspectral dermoscopy images.
-It integrates multiple generative models—CycleGAN, FastGAN, SHSGAN, VAE—and a set of classification models designed to distinguish melanoma from dysplastic nevi, enabling systematic evaluation of how synthetic data influences classification performance.
+It supports two generative models—CycleGAN and FastGAN—and DenseNet201 classification for distinguishing melanoma from dysplastic nevi, enabling systematic evaluation of how synthetic data influences classification performance.
 
 This repository is organized around fully configurable experiments using Hydra, PyTorch Lightning, and a clean directory structure that separates data modules, model definitions, training scripts, and experiment logs.
 All experiments (generation and classification) can be reproduced exactly as reported
+
+<!-- Refactoring: supported code scope and runtime flow. -->
+## Supported Code Flow
+
+```mermaid
+flowchart TD
+    A[src/main.py] --> B[CustomLightningCLI]
+    B --> C[Merge configs/default.yaml with data/model YAML]
+    C --> D{Selected model}
+
+    D -->|FastGAN| E[HSIDermoscopyDataModule]
+    E --> F[Load 16-channel cropped HSI samples]
+    F --> G[Create train, validation, and test splits]
+    G --> H[Apply transforms and synthetic-data options]
+    H --> I[FastGANModule]
+    I --> J[Generate HSI cubes from noise]
+
+    D -->|CycleGAN| K[JointRGBHSIDataModule]
+    K --> L[Load paired RGB and HSI samples]
+    L --> M[CycleGANModule]
+    M --> N[Translate RGB to HSI and HSI to RGB]
+
+    D -->|DenseNet201| O[HSIDermoscopyDataModule]
+    O --> P[Load real and optional synthetic HSI samples]
+    P --> Q[TIMM DenseNet201]
+    Q --> R[Binary melanoma/nevus logits]
+
+    J --> S[Save samples and generation metrics]
+    N --> S
+    R --> T[Log F1, precision, recall, specificity]
+    S --> U[Optional synthetic HSI export]
+    U --> P
+```
 
 ### File Structure
 
@@ -17,7 +50,7 @@ All experiments (generation and classification) can be reproduced exactly as rep
 │   ├── data                 # Dataset configuration of HSI and RGB for different tasks (GENERATION and CLASSIFICATION)
 │   │   └── hsi_dermoscopy_aug.yaml     
 │   │   └── joint_rgb_hsi_dermoscopy.yaml   
-│   ├── model                # Model  configuration for different models (FastGAN, CycleGAN, VAE, SHSGAN)configuration
+│   ├── model                # FastGAN, CycleGAN, and DenseNet201 model configurations
 │   │   └── hsi_cycle_gan.yaml  
 │   └── default.yaml         # Default configuration
 ├── data   # Dataset directory    
@@ -35,14 +68,12 @@ directory
 │   │   └── __init__.py
 │   ├── data_modules         # Data module directory
 │   │   ├── __init__.py
-│   │   └── mnist.py         # Example data module for MNIST dataset
 │   ├── metrics              # Metrics directory
 │   │   └── __init__.py
 │   ├── models               # Model directory
 │   │   ├── __init__.py
 │   │   └── cycle_gan   
 │   │   └── fastgan 
-│   │   └── vae
 │   ├── modules              # Module directory
 │   │   ├── __init__.py
 │   │   └── generative
@@ -119,14 +150,6 @@ python src/main.py fit \
 python src/main.py fit \
     -c configs/data/hsi_dermoscopy_croppedv2.yaml \
     -c configs/model/hsi_fastgan.yaml
-# VAE
-python src/main.py fit \
-    -c configs/data/hsi_dermoscopy_croppedv2_vae.yaml \
-    -c configs/model/vae.yaml
-# SHSGAN
-python src/main.py fit \
-    -c configs/data/hsi_dermoscopy_croppedv2.yaml \
-    -c configs/model/shs_wgan.yaml
 
 ```
 There are some files inside each config folders that were part of experiments for optimizing each trainment, so we tested different configurations of normalization and conditioning techniques that modified the configuration .yaml. But feel free to try them out and just check which model it is importing on the class_path
@@ -210,24 +233,6 @@ WANDB_MODE=disabled python src/main.py predict \
     --data.init_args.pred_num_samples=100
 ```
 
-**Debug**
-
-```bash
-python src/main.py fit \
-    -c configs/data/mnist.yaml \
-    -c configs/model/simplenet.yaml \
-    --trainer.fast_dev_run true
-```
-
-**Resume**
-
-```bash
-python src/main.py fit \
-    -c configs/data/mnist.yaml \
-    -c configs/model/simplenet.yaml \
-    --ckpt_path <path_to_checkpoint.ckpt> \
-    --trainer.logger.id exp1_id
-```
 
 ### Checkpoints Download
 

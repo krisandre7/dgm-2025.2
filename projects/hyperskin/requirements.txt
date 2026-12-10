@@ -13,7 +13,9 @@ ipykernel
 pytorch-lightning
 jsonargparse[signatures]
 torchmetrics
-segmentation-models-pytorch
+
+# Refactoring: segmentation-model-pytorch and torchinfo are not required
+# after segmentation, VAE, and benchmark modules were removed.
 
 # --------- loggers --------- #
 # tensorboard
@@ -43,8 +45,7 @@ gdown
 # --------- image processing --------- #
 scikit-image
 opencv-python
+kornia
 
 # interface
-gradio
 lpips
-torchinfo

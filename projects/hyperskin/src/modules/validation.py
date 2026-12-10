@@ -1,4 +1,3 @@
-import argparse
 import torch
 import numpy as np
 import wandb
@@ -11,25 +10,16 @@ from torchmetrics.image import (
     PeakSignalNoiseRatio
 )
 from torchmetrics.image.fid import FrechetInceptionDistance
-from src.modules.generative.gan.fastgan.fastgan import FastGANModule  
+from src.modules.generative.gan.fastgan.fastgan import FastGANModule
 from src.modules.generative.gan.fastgan.operation import load_params, copy_G_params
-from src.modules.vae_module import VAE
-from src.modules.generative.gan.wgan import WGANModule
 
-
-def evaluate(model_ckpt: str, datamodule, subsets: list[str], device: str = "cuda", model_name: str = "FastGAN"):
- 
+# Refactoring: this validator only supports FastGAN now; VAE and WGAN
+# branches were removed with the unsupported model implementations.
+def evaluate(model_ckpt: str, datamodule, subsets: list[str], device: str = "cuda"):
     seed_everything(42)
     device = torch.device(device if torch.cuda.is_available() else "cpu")
-
-    if model_name == "FastGAN":
-        print(f"Loading model: {model_ckpt}")
-        model = FastGANModule.load_from_checkpoint(model_ckpt, map_location=device)
-    elif model_name == "VAE":
-        model = VAE.load_from_checkpoint(model_ckpt, map_location=device)
-    elif model_name == "HSIGan":
-        model = HSIGanModule.load_from_checkpoint(model_ckpt, map_location=device)
-
+    print(f"Loading FastGAN model: {model_ckpt}")
+    model = FastGANModule.load_from_checkpoint(model_ckpt, map_location=device)
 
     model.eval()
     model.to(device)
