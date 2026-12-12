@@ -1,148 +1,29 @@
-# Hyperspectral Melanoma Synthetic Image Generation
+<div align="center">
 
-This repository implements the generative and classification pipeline described in **“From Scarce Data to Synthetic Hyperspectra: Generative AI for Hyperspectral Melanoma Research.”**
+# HyperSynthSkin
 
-The supported software scope is:
+### Synthetic Hyperspectral Skin Lesions for Melanoma Research
 
-- **FastGAN** for unconditional hyperspectral image generation
-- **CycleGAN** for unpaired RGB-to-HSI translation
-- **DenseNet201** for melanoma versus dysplastic-nevi classification
+**[Code Flow](#logical-code-flow) · [Dataset](#hypersynthskin-dataset) · [Quick Start](#quick-start) · [Results](#results) · [User Guide](USER_GUIDE.md) · [Citation](#citation)**
 
-Legacy VAE, SHS-GAN, WGAN, segmentation, and MNIST implementations were removed during code refactoring.
+</div><p align="center">
+  <img src="images/fastgan_sample_comparison.png" alt="Comparison of real and synthetic hyperspectral skin-lesion images" width="90%" />
+</p>
+<p align="center"><em>Representative real (left) and synthetic (right) hyperspectral dermoscopy images.</em></p>
 
-## Abstract
+## Overview
 
-Hyperspectral imaging (HSI) combines lesion morphology with wavelength-dependent spectral information beyond conventional RGB dermoscopy. Hyperspectral deep learning in dermatology remains limited by the scarcity of large public datasets.
+This repository contains the code accompanying **“From Scarce Data to Synthetic Hyperspectra: Generative AI for Hyperspectral Melanoma Research.”** It provides a reproducible pipeline for generating synthetic hyperspectral dermoscopy images and evaluating their use in melanoma classification.
 
-This work uses generative models to create a synthetic hyperspectral skin-lesion dataset from the Hyperspectral Dermoscopy Dataset. The dataset used in the paper’s preprocessing and training procedures contains 330 biopsy-validated images: 85 melanoma, 175 dysplastic-nevus, and 70 other-lesion cases. Each image has 16 spectral bands from 465 to 630 nm.
+The implementation includes three models:
 
-The paper’s abstract also reports 260 images, corresponding to the 85 melanoma and 175 dysplastic-nevus cases; this is a subset description, while the methods section uses all 330 source images during preprocessing. The discrepancy should be resolved before publication.
+| Model | Task |
+| --- | --- |
+| **FastGAN** | Generate 16-band hyperspectral skin-lesion images from random noise. |
+| **CycleGAN** | Translate unpaired RGB dermoscopy images into hyperspectral images. |
+| **DenseNet201** | Classify melanoma and dysplastic nevi using real and/or synthetic images. |
 
-FastGAN was trained separately for melanoma and dysplastic-nevus generation and produced 1,000 synthetic cubes: 500 melanoma and 500 nevi. CycleGAN was evaluated for unpaired RGB-to-HSI translation and produced spectrally plausible melanoma images. Generated FastGAN and CycleGAN images were then tested for usefulness in DenseNet201 classification.
-
-## Dataset and Preprocessing
-
-The source data is stored and accessed through the data modules in `src/data_modules/`. Dataset files are not modified by this repository.
-
-The preprocessing procedure consists of:
-
-1. Convert each 16-channel HSI cube into a false-RGB representation by averaging the spectral bands and replicating the result across three channels.
-2. Use LabelMe and SAM 2 to propose and refine skin-lesion boundaries.
-3. Apply a bounding box expanded by 50% in each direction to preserve the lesion and surrounding healthy skin.
-4. Crop the original 16-channel HSI cube.
-5. Resize each crop to 256 x 256 pixels for generation or 224 x 224 pixels for classification.
-6. Normalize the hyperspectral channels.
-
-The crop and mask workflow is primarily a dataset-preparation step. It is not required during normal FastGAN, CycleGAN, or DenseNet201 training after the cropped data has already been created.
-
-### Normalization
-
-The paper uses percentile-based min-max normalization:
-
-- The 2nd and 98th percentile values are computed across the hyperspectral dataset.
-- Classification uses values in `[0, 1]`.
-- GAN training uses values in `[-1, 1]`.
-- Augmentation is applied before normalization.
-
-## Experimental Protocol
-
-### Data Splits
-
-- Generation realism: 70% training, 15% validation, and 15% test.
-- Classification usability: five-fold cross-validation.
-- No test-set samples are used to train the generative models used in a classification fold.
-- Each classification fold uses its own generative-model training and synthetic dataset, preventing test information from leaking through generated samples.
-
-### FastGAN
-
-FastGAN generates from a random noise vector. It does not provide conditional generation in this paper, so separate generators were trained for melanoma and dysplastic nevus.
-
-Adaptations for HSI include:
-
-- 16-channel generator and discriminator inputs
-- 256-dimensional latent vector
-- 256 x 256 image size
-- Batch size of 32
-- AdamW optimizer
-- Learning rate of 0.0002
-- Auto-encoding and perceptual regularization
-- A 16-channel InceptionV3 adaptation for FID calculation
-
-The repository generated 1,000 synthetic FastGAN samples for the paper:
-
-- 500 melanoma
-- 500 nevi
-
-### CycleGAN
-
-CycleGAN learns unpaired RGB-to-HSI translation and does not require aligned RGB-HSI pairs.
-
-The paper uses:
-
-- Cropped melanoma data from MILK10K as the RGB domain
-- Cropped HSI melanoma data as the HSI domain
-- 256 x 256 RGB/HSI images
-- Batch size of 30
-- Learning rate of 0.0002
-- Adversarial losses plus cycle-consistency constraints
-
-### Realism Metrics
-
-Synthetic images were assessed with:
-
-| Metric | Purpose | Better |
-|---|---|---:|
-| SAM | Spectral angular similarity | Lower |
-| SSIM | Spatial structural similarity | Higher |
-| PSNR | Pixel-level reconstruction fidelity | Higher |
-| FID | Distribution similarity and diversity | Lower |
-
-Because InceptionV3 expects three RGB channels, its first convolutional layer was adapted to 16 HSI channels.
-
-## Paper Results
-
-The paper reports the following generation and classification results:
-
-| Model | Conditional | SAM | SSIM | PSNR | FID | F1 |
-|---|---|---:|---:|---:|---:|---:|
-| Real | — | 0.000 | 1.000 | inf | — | 0.593 |
-| FastGAN | No | 0.191 | 0.638 | 13.540 | 138.068 | 0.629 |
-| CycleGAN | Yes | 0.240 | 0.672 | 16.221 | 159.962 | 0.636 |
-
-Key findings:
-
-- CycleGAN reproduced finer spatial details and obtained better SSIM and PSNR.
-- FastGAN produced more diverse feature-space coverage and obtained the lower FID and better spectral agreement.
-- FastGAN achieved SAM 0.191 compared with CycleGAN SAM 0.240.
-- Adding FastGAN synthetic melanoma samples improved F1 from 0.593 to 0.629.
-- Adding CycleGAN synthetic melanoma samples improved F1 to 0.636.
-
-These results suggest that synthetic hyperspectral samples can improve downstream melanoma classification, but further validation is required across acquisition systems and populations.
-
-### DenseNet201 Classification
-
-DenseNet201 was selected because dense connections act as regularization for limited-data training.
-
-Classification setup:
-
-- Binary melanoma versus dysplastic-nevus prediction
-- 16-channel adaptation of the first convolution
-- Pretrained ImageNet initialization
-- Frozen convolutional backbone
-- One trainable linear classification layer
-- 224 x 224 input size
-- Batch size of 8
-- Learning rate of 1e-5
-- Cross-entropy loss
-- AdamW optimizer
-- Five-fold cross-validation
-
-For the paper’s FastGAN usability experiment:
-
-- Real-only training is compared with real plus synthetic melanoma training.
-- Synthetic melanoma samples balance the melanoma training class.
-- The balanced synthetic experiment reported F1 0.629.
-- The real-only baseline reported F1 0.593.
+The code uses PyTorch Lightning and YAML-based experiment configurations.
 
 ## Logical Code Flow
 
@@ -177,21 +58,37 @@ flowchart TD
     U --> V[Optional synthetic-data classifier evaluation]
 ```
 
-## Training
+## HyperSynthSkin Dataset
 
-Install dependencies:
+**HyperSynthSkin** is the synthetic hyperspectral skin-lesion dataset generated by this project. It includes:
+
+| Generation method | Melanoma | Dysplastic nevi | Total |
+| --- | ---: | ---: | ---: |
+| FastGAN | 500 | 500 | **1,000** |
+| CycleGAN (RGB-to-HSI) | 100 | — | **100** |
+| **Total** | **600** | **500** | **1,100** |
+
+Each synthetic image is a **256 × 256 × 16** hyperspectral cube spanning **465–630 nm**. The models were developed using the Hyperspectral Dermoscopy Dataset, which contains 330 original images, including 85 melanoma and 175 dysplastic-nevus cases.
+
+The synthetic dataset is intended for research on hyperspectral image synthesis, spectral fidelity, and data augmentation. It does not replace independent clinical validation.
+
+<!-- Add the public HyperSynthSkin Zenodo record URL/DOI here when available. -->
+
+## Quick Start
+
+### 1. Installation
+
+From the repository root, install the required dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Configure W&B credentials:
+Prepare the input images and set the dataset paths in the YAML configuration files. For environment setup, data preparation, and experiment tracking, see the **[User Guide](USER_GUIDE.md)**.
 
-```bash
-wandb login
-```
+### 2. Training
 
-### FastGAN
+**FastGAN — hyperspectral image generation**
 
 ```bash
 python src/main.py fit \
@@ -199,7 +96,7 @@ python src/main.py fit \
   -c configs/model/hsi_fastgan.yaml
 ```
 
-### CycleGAN
+**CycleGAN — RGB-to-HSI translation**
 
 ```bash
 python src/main.py fit \
@@ -207,9 +104,7 @@ python src/main.py fit \
   -c configs/model/hsi_cycle_gan.yaml
 ```
 
-### DenseNet201
-
-Real-data baseline:
+**DenseNet201 — real-data classification baseline**
 
 ```bash
 python src/main.py fit \
@@ -217,52 +112,42 @@ python src/main.py fit \
   -c configs/model/hsi_classifier_densenet201_best.yaml
 ```
 
-Synthetic or mixed classification variants:
+To evaluate synthetic-data augmentation, checkpoint inference, validation, or testing, follow the commands in **[USER_GUIDE.md](USER_GUIDE.md)**.
 
-```bash
-python src/main.py fit \
-  -c configs/data/hsi_dermoscopy_train-synth.yaml \
-  -c configs/model/hsi_classifier_densenet201_best.yaml
-```
+## Results
 
-```bash
-python src/main.py fit \
-  -c configs/data/hsi_dermoscopy_mixed-train03.yaml \
-  -c configs/model/hsi_classifier_densenet201_best.yaml
-```
+Synthetic images were evaluated using spectral angle mapper (SAM), structural similarity (SSIM), peak signal-to-noise ratio (PSNR), and Fréchet Inception Distance (FID).
 
-## Validation and Testing
+| Method | SAM ↓ | SSIM ↑ | PSNR ↑ (dB) | FID ↓ |
+| --- | ---: | ---: | ---: | ---: |
+| **FastGAN** | **0.191** | 0.638 | 13.540 | **138.068** |
+| **CycleGAN** | 0.240 | **0.672** | **16.221** | 159.962 |
 
-```bash
-python src/main.py validate \
-  -c RUN_CONFIG.yaml \
-  --ckpt_path CHECKPOINT.ckpt
-```
+CycleGAN achieved higher spatial similarity, while FastGAN showed better spectral agreement and a lower FID. In the reported DenseNet201 experiments, the classification F1-score was **0.593** using real data only, **0.629** with FastGAN augmentation, and **0.636** with CycleGAN augmentation.
 
-```bash
-python src/main.py test \
-  -c RUN_CONFIG.yaml \
-  --ckpt_path CHECKPOINT.ckpt
-```
+*FID was computed using an InceptionV3 adaptation for 16-channel HSI; these scores are not directly comparable with conventional RGB FID benchmarks.*
 
-## Output Locations
+## Pretrained Checkpoints
 
-- Generated and logged runs: `logs/hypersynth/`
-- Saved model checkpoints: `checkpoints/`
-- Exported RGB/HSI datasets: `export/`
-- Inception embeddings: `embeddings_inception/`
-- Paper figures and visualization assets: `images/`
+| Model | Weights |
+| --- | --- |
+| FastGAN — melanoma | [Google Drive](https://drive.google.com/drive/folders/1p8Uy1o7bkhv-hqut-tnL8GiNOaP2T69k?usp=drive_link) |
+| FastGAN — dysplastic nevi | [Google Drive](https://drive.google.com/drive/folders/1jLnQjC0BMR5cyFNNzqaEQjy_cYSj010l?usp=drive_link) |
+| CycleGAN — melanoma | [Google Drive](https://drive.google.com/drive/folders/1wUvne5ERN7_edehDOTzrRdhdoMVdebBT?usp=drive_link) |
+| DenseNet201 — real-only baseline | [Google Drive](https://drive.google.com/drive/folders/1coBazkR-tDqxt5eg1NPK0pQ32bDQ6qIl?usp=drive_link) |
 
-## Limitations
+Additional model variants and checkpoint instructions are listed in the **[User Guide](USER_GUIDE.md)**.
 
-- The source HSI dataset is small and has limited biological and acquisition diversity.
-- FID values depend on the adapted 16-channel InceptionV3 implementation and should not be compared directly with RGB-only FID studies.
-- CycleGAN can preserve spatial detail but does not guarantee spectral correctness.
-- Synthetic samples can improve controlled validation experiments but are not a substitute for real independent test data.
-- Results currently come from a single hyperspectral dermoscopy dataset and need cross-system, cross-population validation.
+## Reproducibility and Documentation
 
-## Conclusion
+The generative models were assessed with a **70/15/15 train/validation/test split**. Classification experiments used **five-fold cross-validation**, with a separate generator and synthetic training set for each fold to prevent test-set leakage.
 
-FastGAN and CycleGAN both produced plausible synthetic hyperspectral melanocytic lesions from a limited dataset. CycleGAN achieved stronger spatial fidelity, while FastGAN achieved stronger spectral agreement and lower FID. Adding synthetic images improved melanoma-classification F1 in the paper’s experiments: 0.593 for the real-only baseline, 0.629 with FastGAN, and 0.636 with CycleGAN.
+For complete instructions on data preprocessing, model configurations, Weights & Biases logging, inference, and repository structure, see **[USER_GUIDE.md](USER_GUIDE.md)**.
 
-Synthetic hyperspectral data is therefore promising for data augmentation, but it should complement rather than replace real HSI samples. The implementation is intended as a reproducible starting point for hyperspectral skin-lesion synthesis and downstream classifier evaluation.
+## Citation
+
+If you use the code or synthetic images in your research, please cite the accompanying manuscript:
+
+> *From Scarce Data to Synthetic Hyperspectra: Generative AI for Hyperspectral Melanoma Research.*
+
+Please also cite the **HyperSynthSkin dataset** using its Zenodo record and DOI once available. Full bibliographic details can be added here after publication.
